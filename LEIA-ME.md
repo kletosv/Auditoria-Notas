@@ -4,9 +4,8 @@
 Ampliar a varredura de retificações para todos os PDFs processados (Diários principais, suplementos e extras), em vez de executar o leitor especializado somente quando o número do DOE é 11.575.
 
 ## Alterações
-- Corrigida a atribuição da página PDF: agora é calculada pela posição exata do marcador no texto concatenado, evitando associar ocorrências repetidas à primeira página que contém a mesma expressão.
-- A chave de deduplicação preserva a posição da ocorrência para reduzir a fusão de eventos distintos no mesmo ato.
-- `retificacoes_controladas.py`: novo `extrair_retificacoes()` procura pares textuais “Onde consta” / “Passe a constar” em todos os PDFs, identifica matrículas comuns aos dois lados e registra o DOE inferido do nome do arquivo, página PDF, edital próximo e valores anterior/novo.
+- `retificacoes_controladas.py`: mantém a varredura de pares textuais “Onde consta” / “Passe a constar” em todos os PDFs e corrige a associação da ocorrência à página PDF por posição absoluta no texto concatenado.
+- A chave de deduplicação passa a considerar o hash do PDF e a posição da ocorrência, além da matrícula, edital e valores, para evitar colapsar ocorrências distintas.
 - `engine.py`: chama o extrator em cada PDF e atualiza a versão do motor para reconstruir os dados derivados, evitando misturar resultados da lógica anterior.
 - Mantém as seis abas e os outros módulos da V19.3.
 
@@ -26,7 +25,6 @@ Ampliar a varredura de retificações para todos os PDFs processados (Diários p
 5. Compare a aba RETIFICAÇÕES com os Diários fonte antes de qualquer uso operacional.
 
 ## Testes realizados nesta preparação
-- Correção da lógica de mapeamento página-texto revisada.
-- A compilação sintática deve ser executada após instalação no ambiente do projeto.
-- Não foi realizada nova varredura dos 47 PDFs nesta preparação.
-- Não homologada; a cobertura completa e os falsos positivos/negativos ainda precisam de validação documental.
+- Compilação sintática dos módulos Python: aprovada.
+- Revisão estática da correção de página e da chave de deduplicação.
+- Esta preparação não executou a varredura completa dos 47 PDFs. Não homologada; cobertura, falsos positivos/negativos e resultados precisam de validação documental.

@@ -39,11 +39,14 @@ def extrair_retificacoes(pdf_path):
         with fitz.open(path) as doc: texts=[p.get_text('text') for p in doc]
     except Exception:
         return []
-    # Mantém os limites exatos de cada página para atribuir a ocorrência à página correta.
-    page_ranges=[]; cursor=0
+    # Mantém o intervalo absoluto de cada página no texto concatenado.
+    # Assim, a página é a que contém a ocorrência atual, não a primeira
+    # página que por acaso contém o mesmo rótulo genérico.
+    page_ranges=[]
+    cursor=0
     for page_no, page_text in enumerate(texts, start=1):
         page_ranges.append((cursor, cursor + len(page_text), page_no))
-        cursor += len(page_text) + 1
+        cursor += len(page_text) + 1  # separador '\\n' usado no join
     joined='\n'.join(texts)
     if not re.search(r'(?i)\b(?:ONDE\s+CONSTA|PASSE\s+A\s+CONSTAR)\b',joined): return []
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -68,16 +71,17 @@ def extrair_retificacoes(pdf_path):
         edital=actmatches[-1].group(0).strip() if actmatches else 'ATO NÃO IDENTIFICADO'
         yrm=re.search(r'(?i)(?:exerc[ií]cio|ciclo avaliativo|nota)\s*(?:de|do|da)?\s*(20(?:19|2[0-6]))',joined[max(0,m.start()-350):m.start()]+' '+between)
         year=yrm.group(1) if yrm else 'INDETERMINADO'
-        # Localiza a página pela posição absoluta do marcador, não pela primeira
-        # ocorrência da mesma expressão genérica em qualquer página.
-        page_idx=next((pg for start,end,pg in page_ranges if start <= m.start() < end), 0)
+        page_idx=next((pg for start,end,pg in page_ranges if start <= m.start() < end),None)
+        if page_idx is None:
+            continue
         for mat in sorted(set(before)&set(new)):
             old,newv=before[mat],new[mat]
             fields=[]
             if old[0]!=newv[0]: fields.append('NOME')
             if old[1]!=newv[1]: fields.append('NOTA/CÓDIGO')
-            # Identidade do evento inclui o trecho/posição para não fundir atos distintos.
-            key=(digest,mat,edital,old,newv,page_idx,m.start())
+            # A posição absoluta e o hash da fonte distinguem ocorrências
+            # repetidas no mesmo DOE/página sem colapsar eventos diferentes.
+            key=(digest,m.start(),mat,edital,old,newv)
             if key in seen: continue
             seen.add(key)
             out.append(dict(zip(COLUNAS,[digest,path.name,doe,date,edital,page_idx,'NÃO EXTRAÍDA',mat,
