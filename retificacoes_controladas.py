@@ -9,7 +9,7 @@ import fitz
 
 COLUNAS = ['doc','arquivo','doe','data_publicacao','edital','pagina_pdf','pagina_impressa',
            'matricula','nome_antes','nome_depois','exercicio','nota_antes','nota_depois',
-           'alterou_nota','campo_alterado','situacao','evidencia']
+           'alterou_nota','campo_alterado','situacao','evidencia','ocorrencia_id']
 
 
 def _linhas(t):
@@ -88,7 +88,7 @@ def extrair_retificacoes(pdf_path):
                 old[0],newv[0],year,old[1],newv[1],'SIM' if old[1]!=newv[1] else 'NÃO',
                 ', '.join(fields) if fields else 'SEM ALTERAÇÃO IDENTIFICADA',
                 'CANDIDATA — PAR IDENTIFICADO; VIGÊNCIA E ATO POSTERIOR NÃO CONFIRMADOS',
-                f'{path.name}, página PDF {page_idx}; par textual Onde consta/Passe a constar. Conferir cabeçalho, tabela e página impressa.'])))
+                f'{path.name}, página PDF {page_idx}; par textual Onde consta/Passe a constar. Conferir cabeçalho, tabela e página impressa.', hashlib.sha256(f'{digest}:{m.start()}:{mat}'.encode()).hexdigest()])))
     return out
 
 # Compatibilidade com versões anteriores e testes já existentes.
