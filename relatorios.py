@@ -34,16 +34,15 @@ def excel_bytes(docs,hits,differences=None,decisions=None,version='',timeline=No
                 'Alerta de exercício':('EXERCÍCIO INDETERMINADO — NÃO ATRIBUIR NOTA A ANO' if str(r.get('Exercício','')) not in ('2019','2020','2021','2022','2023','2024','2025') else ''),
                 'Situação':r.get('Estado documental',''), 'DOE':r.get('DOE',''),
                 'Página':r.get('Página',''),'ID evento':r.get('ID do evento','')})
-    # Desagregar múltiplos valores extraídos de uma mesma ocorrência.
-    expanded=[]
+    # Não produzir produto cartesiano de notas e códigos: valores agregados
+    # no histórico não demonstram correspondência um-para-um com a linha do DOE.
+    # Preservar uma linha por evento e sinalizar quando houver múltiplos valores.
     for rec in records:
-        notes=str(rec['Nota publicada']).split(' | ') if rec['Nota publicada'] else ['']
-        codes=str(rec['Código publicado']).split(' | ') if rec['Código publicado'] else ['']
-        for note in notes:
-            for code in codes:
-                row=rec.copy();row['Nota publicada']=note;row['Código publicado']=code
-                expanded.append(row)
-    sheets['CONSOLIDADO']=pd.DataFrame(expanded,columns=['Matrícula','Servidor','Exercício','Nota Base Geral','Nota publicada','Código publicado','Tipo / natureza','Alerta de exercício','Situação','DOE','Página','ID evento'])
+        notes=[v.strip() for v in str(rec['Nota publicada'] or '').split(' | ') if v.strip()]
+        codes=[v.strip() for v in str(rec['Código publicado'] or '').split(' | ') if v.strip()]
+        if len(notes)>1 or len(codes)>1:
+            rec['Situação']=(str(rec['Situação'])+'; VALORES MÚLTIPLOS — VÍNCULO À LINHA NÃO COMPROVADO').strip('; ')
+    sheets['CONSOLIDADO']=pd.DataFrame(records,columns=['Matrícula','Servidor','Exercício','Nota Base Geral','Nota publicada','Código publicado','Tipo / natureza','Alerta de exercício','Situação','DOE','Página','ID evento'])
     # Inclusão oficial não se confunde com ausência de registro na Base Geral.
     # Sem comprovação da omissão na publicação anterior, não há linha confirmada.
     inclusao_cols=['Matrícula','Servidor','Exercício','O que foi incluído?',
@@ -129,7 +128,7 @@ def excel_bytes(docs,hits,differences=None,decisions=None,version='',timeline=No
                 'Nota anterior no DOE':r.get('nota_antes',''),'Nota retificada no DOE':r.get('nota_depois',''),
                 'Campo alterado':r.get('campo_alterado',''),'DOE':r.get('doe',''),
                 'Edital':r.get('edital',''),'Página':r.get('pagina_impressa',''),
-                'Situação':'ALTERAÇÃO IDENTIFICADA; COMPARAR BASE E POSTERIORES'})
+                'Situação':('ALTERAÇÃO TEXTUAL IDENTIFICADA — CONFERIR ATO E POSTERIORES' if str(r.get('campo_alterado','')).strip() not in ('','SEM ALTERAÇÃO IDENTIFICADA') else 'PAR LOCALIZADO — SEM ALTERAÇÃO TEXTUAL IDENTIFICADA; CONFERIR ATO')})
     # Fallback conservador: hits podem conter a nota da base, mas não são a Base Geral inteira.
     # A consulta direta ao CSV carregado pelo usuário tem precedência.
     if not hits.empty:
