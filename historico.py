@@ -108,12 +108,12 @@ def construir(hits, details, controlled=None):
         same=hits[(hits['Matrícula'].astype(str)==mat) & (hits['Ano'].astype(str)==year)] if not hits.empty else pd.DataFrame()
         base=unique(same['Nota na base']) if not same.empty else ''
         old=s(r.get('nota_antes')); new=s(r.get('nota_depois'))
-        eid=hashlib.sha256(('RET_CONTROLADA|'+s(r.get('doc'))+'|'+s(r.get('edital'))+'|'+mat+'|'+year).encode()).hexdigest()[:24]
+        eid=hashlib.sha256(('RET_CONTROLADA|'+s(r.get('doc'))+'|'+s(r.get('ocorrencia_id'))+'|'+s(r.get('edital'))+'|'+mat+'|'+year).encode()).hexdigest()[:24]
         notes='Nota '+old+' → '+new if old != new else 'Nota mantida '+new
         context=s(r.get('evidencia'))
         events.append(dict(zip(EVENT_COLS,[eid,mat,s(r.get('nome_depois')),year,
             s(r.get('doe')),s(r.get('arquivo')),s(r.get('pagina_pdf')),
-            'RETIFICACAO — TABELA IDENTIFICADA','NOTA ANUAL — EDITAL 44/2024',
+            'RETIFICACAO — TABELA IDENTIFICADA','RETIFICAÇÃO TABULAR — EXERCÍCIO A CONFERIR',
             s(r.get('campo_alterado')),base,'','',
             old,new,'','','','',
             'RETIFICAÇÃO COMPROVADA NO ATO; PUBLICAÇÕES POSTERIORES NÃO INVESTIGADAS',
