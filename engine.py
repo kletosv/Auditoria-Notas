@@ -1,4 +1,4 @@
-"""SIDA/ELÚCIDA — motor 7.1 (triagem documental, não homologação).
+"""SIDA/ELÚCIDA — motor V19.6 (triagem documental, não homologação).
 
 Compatível com app.py existente: connect(), run_folder(folder, base_csv).
 Somente PDFs fornecidos pelo usuário. Não altera a Base Geral.
@@ -17,7 +17,7 @@ from medias_controladas import extrair_medias, COLS as MEDIA_COLS
 from cancelamentos_controlados import extrair_cancelamentos, COLS as CANCEL_COLS
 
 DB = "auditoria.sqlite3"
-ENGINE_VERSION = "9.3-retificacoes-multidoe-candidatas"
+ENGINE_VERSION = "19.6-retificacoes-rastreaveis"
 YEARS = tuple(str(x) for x in range(2019, 2026))
 MAT = re.compile(r"(?<!\d)\d{7,11}(?!\d)")
 ACT = re.compile(r"^\s*(?:EDITAL|RESOLUCAO|PORTARIA|DECRETO|EXTRATO|AVISO|DESPACHO|ATO|REPUBLICACAO|RETIFICACAO)\b")
@@ -67,8 +67,8 @@ def connect():
         pagina_pdf INTEGER, pagina_impressa TEXT, matricula TEXT,
         nome_antes TEXT, nome_depois TEXT, exercicio TEXT,
         nota_antes TEXT, nota_depois TEXT, alterou_nota TEXT,
-        campo_alterado TEXT, situacao TEXT, evidencia TEXT,
-        PRIMARY KEY(doc,edital,matricula,exercicio))""")
+        campo_alterado TEXT, situacao TEXT, evidencia TEXT, ocorrencia_id TEXT,
+        PRIMARY KEY(doc,ocorrencia_id,matricula))""")
     con.execute("""CREATE TABLE IF NOT EXISTS medias_controladas (
         doc TEXT, arquivo TEXT, doe TEXT, edital TEXT, matricula TEXT, servidor TEXT,
         trienio TEXT, ano1 TEXT, ano2 TEXT, ano3 TEXT, antes1 TEXT, antes2 TEXT,
@@ -76,6 +76,17 @@ def connect():
         media_depois TEXT, campos_alterados TEXT, pagina_pdf INTEGER, pagina_doe TEXT,
         origem TEXT, situacao TEXT, PRIMARY KEY(doc,edital,matricula,trienio))""")
     con.execute("CREATE TABLE IF NOT EXISTS cancelamentos_controlados ("+",".join(f'"{c}" TEXT' for c in CANCEL_COLS)+", PRIMARY KEY(doc,pagina_pdf,matricula,ato_anterior))")
+    # Migração preserva a tabela antiga para auditoria.
+    cols = {r[1] for r in con.execute("PRAGMA table_info(retificacoes_controladas)")}
+    if "ocorrencia_id" not in cols:
+        con.execute("ALTER TABLE retificacoes_controladas RENAME TO retificacoes_controladas_legacy_v195")
+        con.execute("""CREATE TABLE retificacoes_controladas (
+            doc TEXT, arquivo TEXT, doe TEXT, data_publicacao TEXT, edital TEXT,
+            pagina_pdf INTEGER, pagina_impressa TEXT, matricula TEXT,
+            nome_antes TEXT, nome_depois TEXT, exercicio TEXT,
+            nota_antes TEXT, nota_depois TEXT, alterou_nota TEXT,
+            campo_alterado TEXT, situacao TEXT, evidencia TEXT, ocorrencia_id TEXT,
+            PRIMARY KEY(doc,ocorrencia_id,matricula))""")
     version = con.execute("SELECT value FROM meta WHERE key='engine_version'").fetchone()
     if version is None or version[0] != ENGINE_VERSION:
         # Histórico anterior fica arquivado, sem misturar métricas antigas.
@@ -312,8 +323,9 @@ def scan_one(path, base):
                 if not page.get_text("text").strip():
                     con.execute("UPDATE docs SET status='PESQUISA INCOMPLETA',error=? WHERE id=?",
                                 (f"Página {i+1} sem texto extraível (possível digitalização)", digest))
+                    con.execute("INSERT OR IGNORE INTO processed_pages(doc,page,priority) VALUES (?,?,?)", (digest,i+1,int(i in priority)))
                     con.commit()
-                    return "pesquisa incompleta: página sem texto extraível"
+                    continue
                 for item in extract_candidates(page, base):
                     con.execute("""INSERT OR IGNORE INTO hits
                       (doc,page,tipo,matricula,servidor,exercicio,base_valor,trecho,situacao)
@@ -346,9 +358,12 @@ def scan_one(path, base):
                         tuple(rec[k] for k in MEDIA_COLS))
             for rec in extrair_cancelamentos(path, digest, number):
                 con.execute("INSERT OR REPLACE INTO cancelamentos_controlados ("+",".join('"'+c+'"' for c in CANCEL_COLS)+") VALUES ("+",".join('?' for _ in CANCEL_COLS)+")", tuple(str(rec[k]) for k in CANCEL_COLS))
-            con.execute("UPDATE docs SET status='EXTRACAO CONCLUIDA - REVISAR' WHERE id=?", (digest,))
+            incomplete = con.execute("SELECT error FROM docs WHERE id=?", (digest,)).fetchone()
+            if not (incomplete and incomplete[0]):
+                con.execute("UPDATE docs SET status='EXTRACAO CONCLUIDA - REVISAR' WHERE id=?", (digest,))
             con.commit()
-        return "extração concluída, pendente de validação"
+        return ("pesquisa incompleta: há páginas sem texto extraível" if incomplete and incomplete[0]
+                else "extração concluída, pendente de validação")
     except Exception as exc:
         con.execute("UPDATE docs SET status='ERRO',error=? WHERE id=?", (str(exc)[:500], digest))
         con.commit()
