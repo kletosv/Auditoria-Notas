@@ -1,4 +1,4 @@
-"""Dashboard SIDA/ELÚCIDA — apresentação e triagem; Engine 8.0 permanece intacta."""
+"""Dashboard SIDA/ELÚCIDA — apresentação e triagem; V19.6 candidata a testes."""
 from pathlib import Path
 import hashlib
 import io
@@ -21,7 +21,7 @@ st.markdown("""<style>
 [data-testid="stMetricLabel"]{font-size:.95rem}
 </style>""", unsafe_allow_html=True)
 st.title("🐜 Auditoria SIDA / ELÚCIDA")
-st.caption("Painel de acompanhamento documental • Engine V19 • Histórico V19 • seis abas documentais • localização ≠ validação ≠ conclusão")
+st.caption("Painel de acompanhamento documental • V19.6 candidata a testes • seis abas documentais • localização ≠ validação ≠ conclusão")
 st.warning("Os resultados são CANDIDATOS, não correções confirmadas. Não altere a Base Geral com base nesta triagem. O Streamlit Cloud não garante armazenamento persistente e este protótipo não é repositório oficial de dados pessoais.")
 
 # Manter os dados enviados apenas na sessão/instância do aplicativo.
@@ -100,7 +100,7 @@ tab_docs,tab_hits,tab_compare,tab_audit,tab_history,tab_about=st.tabs(["📚 Cob
 with tab_history:
     st.subheader("Histórico documental por matrícula — preliminar")
     if not controlled.empty:
-        st.success(f"Retificações tabulares identificadas no Edital 44/2024: {len(controlled)} matrícula(s). Vigência ainda não confirmada.")
+        st.success(f"Retificações tabulares candidatas identificadas: {len(controlled)} ocorrência(s). Vigência ainda não confirmada.")
         st.dataframe(controlled.rename(columns={"matricula":"Matrícula","nome_depois":"Servidor","nota_antes":"Onde consta","nota_depois":"Passe a constar","exercicio":"Exercício"}),hide_index=True,use_container_width=True)
     st.warning("A sequência de DOE é apenas cronológica. Não comprova vigência, revogação ou inexistência de atos posteriores. Campos não comprovados permanecem em branco.")
     if per_matricula.empty:
@@ -321,7 +321,7 @@ with tab_audit:
 # Exportação integral em Excel com uma aba para cada situação de ocorrência.
 # Dados desta instância; não inclui PDFs ou informações de outros lotes.
 st.divider()
-st.subheader("📥 Relatório SIDA — seis abas homologadas")
+st.subheader("📥 Relatório SIDA — seis abas preservadas (V19.6 candidata)")
 st.caption("Seis abas: Consolidado, Inclusões, Retificações, Onde Consta e Passe a Constar, Tornar Sem Efeito e Histórico por Matrícula. Inclusões candidatas são exibidas com indícios e pendências, sem homologar vigência.")
 try:
     # A tabela de diferenças é reconstruída somente quando a associação ano/valor existe.
